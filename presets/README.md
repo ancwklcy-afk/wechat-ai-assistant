@@ -1,5 +1,7 @@
 # 音色清单
 
+完整 Agent、模型、工具、Skill、服务和 MCP 配置备份见 [workspace/README.md](workspace/README.md)，API Key 均为空；支持离线校验和恢复。
+
 `minimax-voices.json` 保存当前选用的 3 个 MiniMax 预设、2 个在线预设，以及 5 个已创建成功的 MiniMax 克隆音色的名称和 `voice_id`。
 
 清单仅用于备份音色标识，不包含 API Key、加密凭证、账号配置、联系人绑定、聊天记录或原始录音。克隆模型存储在 MiniMax 平台，无法随 Git 一起备份；音色可用性和有效期以平台状态为准。

@@ -181,6 +181,8 @@ python -m venv .\pywechat-main\.venv
 
 ## 配置 Agent
 
+当前工作台的完整配置预设见 [presets/workspace](presets/workspace/README.md)：4 个 Agent、关联工具与 Skill、模型/服务/MCP 连接和回复设置均可恢复，API Key 留空。SparkFlow 金融引擎的原生工具和技能源码也随仓库保存，恢复及安装命令见预设说明。
+
 ### 从模型到自动回复
 
 ```text

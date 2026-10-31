@@ -3,3 +3,6 @@
 skills/news-aggregator-skill/** -text
 # Financial daily also verifies reviewed scripts against byte-level hashes.
 skills/jin10-financial-daily/** -text
+# Preserve the exported Skill sources and frozen engine fingerprints verbatim.
+presets/workspace/skills/** -text
+vendor/sparkflow-vibe/source/** -text

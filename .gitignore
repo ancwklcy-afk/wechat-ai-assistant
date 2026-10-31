@@ -23,6 +23,8 @@ pywechat/.git/
 *.pem
 *.key
 *.egg-info/
+# This reviewed metadata is part of the frozen engine's verified file manifest.
+!vendor/sparkflow-vibe/source/agent/vibe_trading_ai.egg-info/
 build/
 dist/
 /pywechat/
