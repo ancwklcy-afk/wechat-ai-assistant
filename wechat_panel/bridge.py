@@ -690,6 +690,11 @@ class WeixinBridge:
             self._click(navigation, None, 'ui.navigation.chats')
             searches = wait_for_search(2)
         if not searches:
+            # Narrow session columns replace the editor with a search button.
+            # Report the actionable cause instead of endlessly reconnecting.
+            collapsed = main.child_window(title_re='^(搜索|Search|搜尋)$', control_type='Button')
+            if collapsed.exists(timeout=.1) and collapsed.is_visible():
+                raise BridgeError('微信左侧会话栏过窄，搜索框已折叠。请将会话栏右边界向右拖宽，显示完整搜索输入框后重新连接')
             raise ConnectionLost('微信会话列表尚未就绪，正在自动重试')
         if len(searches) not in (1, 2):
             raise BridgeError('无法唯一识别微信搜索框')
