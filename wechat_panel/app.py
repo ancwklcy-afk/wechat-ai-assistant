@@ -150,7 +150,9 @@ def create_app(data_dir: Path | None = None, demo=False, runtime_factory=Runtime
 
     @app.get('/api/status')
     def status():
-        return dict(app='wechat-panel', **app.state.runtime.health(), agent_connected=app.state.ai.health()['enabled'], ai=app.state.ai.health())
+        result = dict(app='wechat-panel', **app.state.runtime.health(), agent_connected=app.state.ai.health()['enabled'], ai=app.state.ai.health())
+        result['channel'] = os.environ.get('RELAY_CHANNEL','wechat')
+        return result
 
     @app.get('/api/bootstrap')
     def bootstrap():

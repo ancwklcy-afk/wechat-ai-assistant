@@ -2,6 +2,7 @@
 export const settingsTabs={providers:'模型与 API',services:'服务配置',mcp:'MCP',preferences:'回复设置'};
 export const isSettingsTab=tab=>Object.hasOwn(settingsTabs,tab);
 export const modelPlatforms=[
+  {id:'ollama',name:'Ollama · 本地模型',mark:'本',description:'本机模型，无需云端 API Key',base_url:'http://127.0.0.1:11434/v1',key_url:'https://ollama.com/download',docs:'https://docs.ollama.com/api/openai-compatibility',note:'先启动 Ollama；API Key 留空。模型 ID 使用 ollama list 中的完整名称。推荐超时 120 秒。'},
   {id:'deepseek',name:'DeepSeek',mark:'D',description:'对话、推理与工具调用',base_url:'https://api.deepseek.com',key_url:'https://platform.deepseek.com/api_keys',docs:'https://api-docs.deepseek.com/'},
   {id:'openai',name:'OpenAI',mark:'O',description:'对话与多模态模型',base_url:'https://api.openai.com/v1',key_url:'https://platform.openai.com/api-keys',docs:'https://developers.openai.com/api/docs/quickstart'},
   {id:'qwen',name:'通义千问 · 百炼',mark:'Q',description:'阿里云百炼模型服务',base_url:'',key_url:'https://help.aliyun.com/zh/model-studio/get-api-key',docs:'https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope',note:'请从百炼控制台复制当前地域与工作空间对应的 OpenAI 兼容 Base URL；地址与 API Key 的地域需一致。'},
@@ -10,7 +11,7 @@ export const modelPlatforms=[
   {id:'siliconflow',name:'硅基流动',mark:'S',description:'一个平台连接多种模型',base_url:'https://api.siliconflow.cn/v1',key_url:'https://cloud.siliconflow.cn/account/ak',docs:'https://docs.siliconflow.cn/docs/userguide/quickstart'},
 ];
 const platformForURL=url=>{
-  try{const host=new URL(url).hostname;return modelPlatforms.find(p=>p.id==='qwen'?(host==='dashscope.aliyuncs.com'||host.endsWith('.maas.aliyuncs.com')):new URL(p.base_url).hostname===host);}catch{return null;}
+  try{const parsed=new URL(url),host=parsed.hostname;return modelPlatforms.find(p=>p.id==='ollama'?(['localhost','127.0.0.1','[::1]'].includes(host)&&parsed.port==='11434'):p.id==='qwen'?(host==='dashscope.aliyuncs.com'||host.endsWith('.maas.aliyuncs.com')):new URL(p.base_url).hostname===host);}catch{return null;}
 };
 const links=(platform,esc)=>`<div class="api-platform-links"><a href="${esc(platform.key_url)}" target="_blank" rel="noopener noreferrer">申请 / 管理 API Key ↗</a><a href="${esc(platform.docs)}" target="_blank" rel="noopener noreferrer">官方文档 ↗</a></div>`;
 
@@ -47,6 +48,7 @@ export function bindProviderGuide(esc){
     if(!get('name').value||get('name').value===previous?.name)get('name').value=selected?.name||'';
     get('base_url').value=selected?.base_url||'';
     get('model').value='';get('api_key').value='';
+    if(selected?.id==='ollama')get('timeout').value='120';
     previous=selected;update();
   };
   get('base_url').addEventListener('input',()=>{

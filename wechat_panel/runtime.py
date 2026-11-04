@@ -6,6 +6,7 @@ import threading
 import time
 import traceback
 import uuid
+import os
 
 from .bridge import DemoBridge, WeixinBridge, SendUncertain, WindowTransition, DesktopBusy, connection_error
 from .store import Store, now
@@ -50,7 +51,13 @@ def _worker_main(commands, output, demo, instances, state_path=None):
         previous_session = health.get('session_key')
         try:
             if bridge is None:
-                bridge = DemoBridge() if demo else WeixinBridge()
+                if demo:
+                    bridge = DemoBridge()
+                elif os.environ.get('RELAY_CHANNEL') == 'wecom':
+                    from .wecom_bridge import WeComBridge
+                    bridge = WeComBridge()
+                else:
+                    bridge = WeixinBridge()
                 instances.append(bridge)
             health = bridge.health()
             if reveal and health['state'] == 'hidden':

@@ -79,11 +79,13 @@ function renderHeader() {
   const complete=!s.contacts_total||s.contacts_connected===s.contacts_total;
   $('demo-label').hidden=!s.demo;
   $('current-account').hidden=!s.account_id;
+  if(s.channel==='wecom')document.title='企业微信工作台 · Relay';
   $('current-account').textContent=s.account_name||s.account_id||'';
   $('current-account').title=s.account_id?`当前微信账号：${s.account_id} · 会话按账号保存`:'';
   $('connection-button').classList.toggle('ready',ready&&complete);
   $('connection-button').classList.toggle('warning',!ready||!complete);
   $('connection-text').textContent=s.demo?'演示连接':s.paused?'全部已暂停':ready?(complete?'微信已连接':`${s.contacts_errors?'部分会话未连接':'正在连接会话'} ${s.contacts_connected}/${s.contacts_total}`):['starting','hidden'].includes(s.state)?'正在连接微信':'微信未就绪';
+  if(s.channel==='wecom')$('connection-text').textContent=$('connection-text').textContent.replaceAll('微信','企业微信');
   $('pause-text').textContent=s.paused?'恢复运行':'全部暂停';
   $('pause-button').querySelector('[data-icon]').innerHTML=icon(s.paused?'play':'pause');
   $('runtime-banner').hidden=ready;

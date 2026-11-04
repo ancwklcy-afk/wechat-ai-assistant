@@ -4,6 +4,9 @@ __pycache__/
 .pytest_cache/
 .panel-data/
 .panel-demo-data/
+.panel-wecom-data/
+.panel-wecom-demo-data/
+.compat-local/
 .runtime/
 node_modules/
 test-results/

@@ -47,7 +47,7 @@ export function initAI(context){
   $('api-platforms').onclick=async e=>{
     const b=e.target.closest('[data-add-platform]');if(!b)return;
     const platform=modelPlatforms.find(p=>p.id===b.dataset.addPlatform);
-    try{await openEditor('providers',null,platform?{name:platform.name,base_url:platform.base_url}:{});}catch(error){ctx.toast(error.message,true);}
+    try{await openEditor('providers',null,platform?{name:platform.name,base_url:platform.base_url,...(platform.id==='ollama'?{timeout:120}:{})}:{});}catch(error){ctx.toast(error.message,true);}
   };
   $('ai-create').onclick=async()=>{try{await refreshAI();await openEditor(tab);}catch(e){ctx.toast(e.message,true);}};
   $('ai-settings-close').onclick=()=>$('ai-settings-dialog').close();
