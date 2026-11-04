@@ -211,6 +211,15 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                     result=bridge.inspect_group(command['lookup'],command.get('group_members',[]),
                         command.get('group_self_name',''),command.get('account_id'))
                     probe()
+                elif op == 'identify_members':
+                    contact = contacts.get(command['contact_id'])
+                    if not contact or contact.get('chat_type') != 'group':
+                        raise RuntimeError('请选择已添加的群聊')
+                    if demo or not hasattr(bridge, 'identify_visible_members'):
+                        raise RuntimeError('当前适配器不支持手动核验成员')
+                    items = bridge.identify_visible_members(contact)
+                    emit('snapshot', contact_id=contact['id'], items=items)
+                    result = {'verified':sum(bool(i.get('sender_verified')) for i in items),'visible':len(items)}
                 elif op == 'probe':
                     probe(reveal=command.get('reveal',False))
                     result = health

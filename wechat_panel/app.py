@@ -178,6 +178,11 @@ def create_app(data_dir: Path | None = None, demo=False, runtime_factory=Runtime
     def member_avatar(contact_id: str, sender: str):
         return Response(app.state.store.member_avatar(contact_id, sender), media_type='image/png')
 
+    @app.post('/api/contacts/{contact_id}/identify-members')
+    async def identify_members(contact_id: str):
+        app.state.store.contact(contact_id)
+        return await asyncio.to_thread(app.state.runtime.request, 'identify_members', contact_id=contact_id)
+
     @app.post('/api/contacts/sync-avatars')
     async def sync_avatars():
         if app.state.store.paused():

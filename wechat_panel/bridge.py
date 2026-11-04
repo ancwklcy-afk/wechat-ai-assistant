@@ -1016,6 +1016,20 @@ class WeixinBridge:
         return [dict(account_id=account, wechat_id=wxid, data=data)
                 for (account, wxid), data in self.avatar_cache.items() if (account, wxid) in allowed]
 
+    def identify_visible_members(self, contact):
+        """Explicit user action: enrich visible history without admitting AI requests."""
+        from .group_senders import hydrate, stamp
+        if contact.get('chat_type') != 'group':
+            raise BridgeError('请选择群聊')
+        self.attach(contact)
+        window = self.windows[contact['id']]
+        rows = window.child_window(**self.Lists.FriendChatList).children()
+        key = (contact['account_id'], contact['wechat_id'], window.handle)
+        if hasattr(self, 'group_sender_retry'):
+            self.group_sender_retry.pop(key, None)
+        hydrate(self, window, contact, rows, {stamp(r):repr(stamp(r)) for r in rows})
+        return self.snapshot(contact)
+
     def _capture(self, window):
         """PrintWindow renders this HWND even when another app covers it."""
         import ctypes
