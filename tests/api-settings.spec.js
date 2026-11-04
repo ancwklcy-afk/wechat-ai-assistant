@@ -19,7 +19,13 @@ test('独立设置页：官方入口、平台配置、保留密钥、模型读�
     await expect(page.locator('#page-title')).toHaveText('设置');
     await expect(page.locator('#settings-tabs [role="tab"]')).toHaveText(['模型与 API','服务配置','MCP','回复设置']);
     const platforms=page.locator('#api-platforms');
-    await expect(platforms.locator('[data-platform]')).toHaveCount(6);
+    await expect(platforms.locator('[data-platform]')).toHaveCount(7);
+    await page.getByRole('button',{name:'添加 Ollama · 本地模型 连接',exact:true}).click();
+    const localForm=page.locator('#ai-editor-form');
+    await expect(localForm.getByLabel('接口地址（Base URL）')).toHaveValue('http://127.0.0.1:11434/v1');
+    await expect(localForm.getByLabel('请求超时（秒）')).toHaveValue('120');
+    await expect(localForm.getByLabel('API Key',{exact:true})).toHaveValue('');
+    await page.locator('#ai-editor-cancel').click();
     const deepseek=platforms.locator('[data-platform="deepseek"]');
     await expect(deepseek.getByRole('link',{name:'申请 / 管理 API Key ↗'})).toHaveAttribute('href','https://platform.deepseek.com/api_keys');
     await expect(deepseek.getByRole('link',{name:'官方文档 ↗'})).toHaveAttribute('rel','noopener noreferrer');
