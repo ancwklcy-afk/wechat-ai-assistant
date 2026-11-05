@@ -266,6 +266,9 @@ class AIService:
                 '用户指定技能时先加载该技能，按其数据接口和排版要求执行，不替换为其他新闻技能。')
         from .prompt_policy import primary_prompt
         primary=primary_prompt(agent)
+        if not primary and not state.get('agent_schedule'):
+            from .chat_style import NATURAL_CHAT
+            system+='\n'+NATURAL_CHAT
         system+='\n'+self.companion.render_prompt(agent['prompt'],state)+'\n'+instruction
         if state.get('group_sender'):
             system+='\n当前为群聊，回复将发送到原群。只处理本轮已核验成员的请求，不引用其他群或私聊的资料，不声称已私信或已完成未核对的发送。'
