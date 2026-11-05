@@ -515,6 +515,8 @@ def create_app(data_dir: Path | None = None, demo=False, runtime_factory=Runtime
     install_agent_schedule_routes(app)
     from .voice_api import install_voice_routes
     install_voice_routes(app)
+    from .stickers import install_sticker_routes
+    install_sticker_routes(app)
 
     app.mount('/assets', StaticFiles(directory=STATIC, check_dir=False), name='assets')
     return app

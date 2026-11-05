@@ -1,4 +1,5 @@
 import {initAI, refreshAI, scheduleAIRefresh, renderContactAI,activateAIView} from './ai.js?v=service-feedback-3';
+import {initEmoji} from './emoji-picker.js?v=1';
 import {initVoice,renderVoice} from './voice.js?v=voice-settings-3';
 import {initGroups,isGroup,groupSummary,contactKindChanged,newContactBody,renderGroupDetails,groupMessageSender,demoIncomingBody} from './groups.js?v=2';
 
@@ -317,4 +318,5 @@ setInterval(()=>{if(document.visibilityState==='visible')sync();},15000);
 initAI({api,escape,toast,state,current,patchContact,setView});
 initVoice({api,toast,current,patchContact});
 initGroups({api,toast,current,sync});
+initEmoji({api,toast,current,sync});
 sync();

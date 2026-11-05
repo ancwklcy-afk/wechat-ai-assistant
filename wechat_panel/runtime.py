@@ -265,6 +265,9 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                                 from .financial_pdf import report_path
                                 path=report_path(send_store.path.parent,message['ai_run_id'])
                                 result={'source_key':bridge.send_file(contact,path)}
+                            elif message and message['kind']=='image' and message['origin']=='manual':
+                                from .stickers import deliver as deliver_sticker
+                                result=deliver_sticker(bridge,send_store,message,contact)
                             elif message and message['kind']=='image':
                                 from .image_delivery import deliver
                                 result=deliver(bridge,send_store,message,contact)
