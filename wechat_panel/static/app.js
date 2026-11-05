@@ -1,4 +1,4 @@
-import {initAI, refreshAI, scheduleAIRefresh, renderContactAI,activateAIView} from './ai.js?v=provider-feedback-2';
+import {initAI, refreshAI, scheduleAIRefresh, renderContactAI,activateAIView} from './ai.js?v=service-feedback-3';
 import {initVoice,renderVoice} from './voice.js?v=voice-settings-3';
 import {initGroups,isGroup,groupSummary,contactKindChanged,newContactBody,renderGroupDetails,groupMessageSender,demoIncomingBody} from './groups.js?v=2';
 

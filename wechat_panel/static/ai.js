@@ -6,7 +6,7 @@ import {hermesFields,readHermes,bindHermes} from './hermes.js';
 import {vibeFields,readVibe} from './vibe.js?v=sparkflow-parity-2';
 import {sections,sectionFor,renderNavigation,bindTabKeys,organizeAgentEditor,agentCapabilityNames,mergeCompanion} from './ai-workspace.js?v=api-settings-1';
 import {isSettingsTab,modelPlatforms,renderAPISettings,providerGuide,bindProviderGuide} from './api-settings.js?v=1';
-import {providerTestButton,providerTestResult,testProvider} from './provider-test.js?v=1';
+import {providerTestButton,providerTestResult,testProvider,serviceTestButton,serviceTestResult,testService} from './provider-test.js?v=2';
 const $=id=>document.getElementById(id);
 let ctx,data=null,runs=[],tab='agents',editing=null,steps=[],documents=[],detailRun=null,testRun=null,refreshing=null,refreshTimer;
 const editedDrafts=new Map();
@@ -168,7 +168,7 @@ function renderLibrary(){
       tag=r.kind==='mcp'?'MCP TOOL':r.kind==='builtin'?'BUILT-IN TOOL':'HTTP TOOL';body=`<p>${esc(r.description)}</p><span class="pill ${r.approval==='confirm'?'amber':'green'}">${r.approval==='confirm'?'执行前确认':'允许自动执行'}</span>`;foot=`<span>${r.enabled?'已启用':'已停用'}</span>`;
     }
     const art=tab==='agents'?artworkFor(r):null;
-    return `<article data-resource-kind="${tab}" class="ai-resource-card${art?' ai-agent-card has-agent-art':''}"${art?` data-agent-art="${art.key}"`:''}>${artworkHTML(art)}<div class="ai-card-kicker"><span>${tag}</span><button class="icon-button" data-edit="${esc(r.id)}" aria-label="编辑 ${esc(r.name)}">↗</button></div><h4>${esc(r.name)}</h4>${body}<div class="ai-card-footer">${foot}<div>${tab==='agents'?`<button class="text-button" data-agent-memory="${esc(r.id)}">记忆与档案</button><button class="text-button" data-agent-schedules="${esc(r.id)}">自动任务</button><button class="text-button" data-test="${esc(r.id)}">测试 Agent</button>`:tab==='providers'?`${providerTestButton(r.id)}`:tab==='services'?`<button class="text-button" data-service-test="${esc(r.id)}">测试能力</button>`:''}<button class="text-button" data-edit="${esc(r.id)}">编辑</button><button class="text-button ai-delete" data-delete="${esc(r.id)}">删除</button></div></div>${tab==='providers'?providerTestResult(r.id):''}</article>`;
+    return `<article data-resource-kind="${tab}" class="ai-resource-card${art?' ai-agent-card has-agent-art':''}"${art?` data-agent-art="${art.key}"`:''}>${artworkHTML(art)}<div class="ai-card-kicker"><span>${tag}</span><button class="icon-button" data-edit="${esc(r.id)}" aria-label="编辑 ${esc(r.name)}">↗</button></div><h4>${esc(r.name)}</h4>${body}<div class="ai-card-footer">${foot}<div>${tab==='agents'?`<button class="text-button" data-agent-memory="${esc(r.id)}">记忆与档案</button><button class="text-button" data-agent-schedules="${esc(r.id)}">自动任务</button><button class="text-button" data-test="${esc(r.id)}">测试 Agent</button>`:tab==='providers'?`${providerTestButton(r.id)}`:tab==='services'?`${serviceTestButton(r.id)}`:''}<button class="text-button" data-edit="${esc(r.id)}">编辑</button><button class="text-button ai-delete" data-delete="${esc(r.id)}">删除</button></div></div>${tab==='providers'?providerTestResult(r.id):tab==='services'?serviceTestResult(r.id,r):''}</article>`;
   }).join('');
 }
 
@@ -184,7 +184,7 @@ async function libraryAction(e){
     if(b.dataset.edit)await openEditor(kind,b.dataset.edit);
     if(b.dataset.test){$('ai-test-agent').innerHTML=options('agents',b.dataset.test);$('ai-test-result').textContent='';testRun=null;$('ai-test-clear-image').click();const p=await ctx.api('/api/ai/companion?'+new URLSearchParams(scopeFor(b.dataset.test)));$('ai-test-adult').checked=p.profile.age_status==='adult';$('ai-test-dialog').showModal();}
     if(b.dataset.test)$('ai-hermes-test-note').hidden=find('agents',b.dataset.test)?.kind!=='hermes';
-    if(b.dataset.serviceTest){b.disabled=true;const result=await ctx.api(`/api/ai/services/${b.dataset.serviceTest}/test`,{method:'POST'});ctx.toast(result.detail);if(result.media){$('ai-test-result').innerHTML=mediaHTML(result.media);$('ai-test-dialog').showModal();}}
+    if(b.dataset.serviceTest){const outcome=await testService(b.dataset.serviceTest,find('services',b.dataset.serviceTest),ctx.api);if(outcome){ctx.toast(outcome.text,outcome.state==='error');const result=outcome.response;if(result?.media){$('ai-test-result').innerHTML=mediaHTML(result.media);$('ai-test-dialog').showModal();}}}
     if(b.dataset.providerTest){const result=await testProvider(b.dataset.providerTest,find('providers',b.dataset.providerTest),ctx.api);if(result)ctx.toast(result.text,result.state==='error');}
     if(b.dataset.run)await openRun(b.dataset.run);
     if(b.dataset.delete&&confirm(`删除“${find(kind,b.dataset.delete)?.name}”？正在使用的配置需要先解除绑定。`)){await ctx.api(`/api/ai/config/${kind}/${b.dataset.delete}`,{method:'DELETE'});await refreshAI();}

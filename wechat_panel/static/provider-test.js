@@ -45,3 +45,45 @@ export async function testProvider(id, provider, api) {
   }
   return tests.get(id);
 }
+
+export function serviceTestButton(id) {
+  const pending=tests.get('service:'+id)?.state==='pending';
+  return `<button class="text-button" data-service-test="${escape(id)}" ${pending?'disabled aria-busy="true"':''}>${pending?'测试中…':'测试能力'}</button>`;
+}
+export function serviceTestResult(id, service) {
+  const test=tests.get('service:'+id);
+  const hint=service.category==='image'?'测试将真实生成一张图片，可能消耗账号额度，通常需要数分钟。':'';
+  return `<p class="provider-test-result" data-service-test-result="${escape(id)}" data-state="${test?.state||''}" role="status" aria-live="polite" ${test||hint?'':'hidden'}>${escape(test?.text||hint)}</p>`;
+}
+function updateService(id) {
+  const test=tests.get('service:'+id);
+  document.querySelectorAll('[data-service-test]').forEach(button=>{
+    if(button.dataset.serviceTest!==id)return;
+    button.disabled=test.state==='pending';button.setAttribute('aria-busy',String(button.disabled));
+    button.textContent=button.disabled?'测试中…':'测试能力';
+  });
+  document.querySelectorAll('[data-service-test-result]').forEach(node=>{
+    if(node.dataset.serviceTestResult!==id)return;
+    node.hidden=false;node.dataset.state=test.state;node.textContent=test.text;
+  });
+}
+export async function testService(id, service, api) {
+  const key='service:'+id;
+  if(tests.get(key)?.state==='pending')return;
+  const start=performance.now(),controller=new AbortController();
+  const seconds=Math.min(900,Math.max(5,Number(service?.timeout)||45));
+  const image=service?.category==='image';let timedOut=false;
+  const pending=()=>{
+    tests.set(key,{state:'pending',text:`${image?'正在生成测试图片':'正在测试服务能力'}… 已等待 ${Math.floor((performance.now()-start)/1000)} 秒${image?'；通常需要数分钟，请勿重复点击':''}`});
+    updateService(id);
+  };
+  pending();const tick=setInterval(pending,500);
+  const timeout=setTimeout(()=>{timedOut=true;controller.abort();},(seconds+20)*1000);
+  try{
+    const response=await api(`/api/ai/services/${id}/test`,{method:'POST',signal:controller.signal});
+    tests.set(key,{state:'success',text:`${response.detail||'能力测试成功'} · 耗时 ${((performance.now()-start)/1000).toFixed(1)} 秒`,response});
+  }catch(error){
+    tests.set(key,{state:'error',text:timedOut?`等待超过 ${seconds+20} 秒，已停止等待。${image?'生成结果尚未确认，请先核对输出，避免重复生成。':'请检查服务或超时设置。'}`:`能力测试失败：${error.message||'请求未完成'}`});
+  }finally{clearInterval(tick);clearTimeout(timeout);updateService(id);}
+  return tests.get(key);
+}
