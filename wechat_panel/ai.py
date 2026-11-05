@@ -45,6 +45,21 @@ class AIService:
         self.agent_scheduler.recover()
         self.thread=threading.Thread(target=self._dispatch,daemon=True,name='ai-dispatch')
         self.thread.start()
+        if self.model_call is complete and self.data.settings()['enabled']:
+            threading.Thread(target=self._warm_local_models,daemon=True,name='ollama-warmup').start()
+
+    def _warm_local_models(self):
+        from urllib.parse import urlsplit
+        used={a['provider_id'] for a in self.data.list('agents') if a['enabled']}
+        for provider in self.data.list('providers'):
+            url=urlsplit(provider['base_url'])
+            if (provider['id'] not in used or url.hostname not in ('127.0.0.1','localhost','::1')
+                    or url.port!=11434 or url.path.rstrip('/')!='/v1' or self.stopping.is_set()):continue
+            try:
+                request_json(f'{url.scheme}://{url.netloc}/api/generate',
+                    {'model':provider['model'],'stream':False,'keep_alive':-1,'options':{'num_ctx':4096}},timeout=120)
+            except Exception:
+                pass  # Warm-up failure never prevents startup or normal retry.
 
     def stop(self):
         self.stopping.set()

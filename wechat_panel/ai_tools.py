@@ -3,6 +3,7 @@ import ast
 from datetime import datetime
 import json
 import operator
+import uuid
 from urllib.parse import urlsplit
 
 import httpx
@@ -40,6 +41,11 @@ def request_json(url, body=None, *, method='POST', headers=None, timeout=45, max
 
 
 def complete(provider, messages, tools):
+    endpoint=urlsplit(provider['base_url'])
+    if (endpoint.hostname in ('127.0.0.1','localhost','::1') and endpoint.port==11434
+            and endpoint.path.rstrip('/')=='/v1'
+            and all(isinstance(m.get('content',''),str) for m in messages)):
+        return ollama_complete(provider,messages,tools)
     body={'model':provider['model'],'messages':messages,'stream':False,'max_tokens':provider['max_tokens']}
     if provider.get('temperature') is not None:body['temperature']=provider['temperature']
     if urlsplit(provider['base_url']).hostname=='api.deepseek.com':
@@ -65,6 +71,48 @@ def complete(provider, messages, tools):
         return redact(result,key),redact(data.get('usage',{}),key)
     except (KeyError,IndexError,TypeError,ValueError):
         raise RuntimeError('模型未返回可用的回答，请核对接口是否兼容 Chat Completions') from None
+
+
+def ollama_complete(provider,messages,tools):
+    """Native local Ollama controls: actually disable thinking and keep weights warm."""
+    endpoint=urlsplit(provider['base_url'])
+    body={'model':provider['model'],'messages':[], 'stream':False,'keep_alive':-1,
+          'options':{'num_predict':provider['max_tokens']}}
+    # Reserve sufficient space for ordinary short customer-service turns;
+    # leave long knowledge/tool requests at the model's configured context.
+    if len(json.dumps(messages,ensure_ascii=False))*2+provider['max_tokens']<=4096:
+        body['options']['num_ctx']=4096
+    mode='disabled' if provider.get('_structured') else provider.get('thinking','disabled')
+    if mode!='default':body['think']=mode=='enabled'
+    if provider.get('temperature') is not None:body['options']['temperature']=provider['temperature']
+    if provider.get('_structured'):body['format']='json'
+    if tools:body['tools']=tools
+    for original in messages:
+        message=dict(original)
+        if message.get('reasoning_content'):message['thinking']=message.pop('reasoning_content')
+        if message.get('tool_calls'):
+            calls=[]
+            for call in message['tool_calls']:
+                call={**call,'function':dict(call['function'])}
+                arguments=call['function'].get('arguments',{})
+                if isinstance(arguments,str):call['function']['arguments']=json.loads(arguments)
+                calls.append(call)
+            message['tool_calls']=calls
+        body['messages'].append(message)
+    data=request_json(f'{endpoint.scheme}://{endpoint.netloc}/api/chat',body,timeout=provider['timeout'])
+    answer=data.get('message',{})
+    result={'role':'assistant','content':answer.get('content') or ''}
+    if data.get('done_reason')=='length':raise RuntimeError('模型输出被长度限制截断，请调整模型设置')
+    if answer.get('tool_calls'):
+        result['tool_calls']=[{**call,'id':call.get('id') or f'ollama_{uuid.uuid4().hex}','type':'function',
+            'function':{**call['function'],'arguments':json.dumps(call['function'].get('arguments',{}),ensure_ascii=False)}}
+            for i,call in enumerate(answer['tool_calls'])]
+    if not result['content'] and not result.get('tool_calls'):raise RuntimeError('Ollama 未返回可用回复')
+    if len(json.dumps(result))>150000:raise RuntimeError('Ollama 回复超过大小限制')
+    if answer.get('thinking'):result['reasoning_content']=answer['thinking']
+    key=unprotect(provider.get('secret'))
+    return redact(result,key),{'prompt_tokens':data.get('prompt_eval_count',0),'completion_tokens':data.get('eval_count',0),
+        'load_ms':round(data.get('load_duration',0)/1e6,1),'total_ms':round(data.get('total_duration',0)/1e6,1)}
 
 
 def calculate(expression):

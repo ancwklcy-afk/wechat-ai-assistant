@@ -308,7 +308,7 @@ def _worker_main(commands, output, demo, instances, state_path=None):
             # recover too; automatic preparation is not limited to resume.
             probe(reveal=active)
             last_health = stamp
-        if stamp-last_poll >= 1 and bridge and health['state'] == 'ready' and not paused:
+        if stamp-last_poll >= .3 and bridge and health['state'] == 'ready' and not paused:
             last_poll = stamp
             for cid, contact in list(contacts.items()):
                 if not contact['listening'] or not account_matches(contact) or cid in blocked or stamp < retry_due.get(cid, 0):
