@@ -21,6 +21,7 @@ def native(monkeypatch):
     }
     monkeypatch.setattr(win32gui,'EnumWindows',lambda callback,arg:[callback(h,arg) for h in list(rows)])
     monkeypatch.setattr(win32gui,'IsWindow',lambda h:h in rows)
+    monkeypatch.setattr(win32gui,'GetClassName',lambda h:'Qt51514QWindowIcon')
     monkeypatch.setattr(win32process,'GetWindowThreadProcessId',lambda h:(1,rows[h]['pid']))
     def process(pid):
         r=next((v for v in rows.values() if v['pid']==pid),None)
@@ -66,6 +67,16 @@ def test_one_inaccessible_process_does_not_hide_current_weixin(native,monkeypatc
     original=psutil.Process
     def process(pid):
         if pid==200:raise psutil.AccessDenied(pid)
+        return original(pid)
+    monkeypatch.setattr(psutil,'Process',process)
+    assert any(w['handle']==10 for w in discover_weixin_windows())
+
+
+def test_discovery_does_not_query_unrelated_native_windows(native,monkeypatch):
+    monkeypatch.setattr(win32gui,'GetClassName',lambda h:'Chrome_WidgetWin_1' if h==20 else 'Qt51514QWindowIcon')
+    original=psutil.Process
+    def process(pid):
+        if pid==200:pytest.fail('Unrelated window caused a process lookup')
         return original(pid)
     monkeypatch.setattr(psutil,'Process',process)
     assert any(w['handle']==10 for w in discover_weixin_windows())

@@ -20,6 +20,11 @@ def discover_weixin_windows():
     for handle in handles:
         try:
             if not win32gui.IsWindow(handle):continue
+            # Native class lookup is cheap and does not enter another app's
+            # UIA provider. Weixin Qt windows share this prefix; titles never
+            # identify an account or a chat and are deliberately not used.
+            native_class = win32gui.GetClassName(handle)
+            if not native_class.startswith(('Qt','mmui::')):continue
             _,pid=win32process.GetWindowThreadProcessId(handle)
             if pid not in processes:
                 process=psutil.Process(pid)

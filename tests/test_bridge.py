@@ -437,6 +437,45 @@ def test_search_returns_from_logged_in_pages_only_when_needed(page):
                        else ['ui.navigation.chats'])
 
 
+def test_collapsed_search_column_is_expanded_before_reconnecting(monkeypatch):
+    import wechat_panel.bridge as module
+    ticks=iter(range(100))
+    monkeypatch.setattr(module.time,'monotonic',lambda:next(ticks))
+    monkeypatch.setattr(module.time,'sleep',lambda _:None)
+    obj=WeixinBridge.__new__(WeixinBridge)
+    obj.Main=SimpleNamespace(Search={})
+    obj.SideBar=SimpleNamespace(Weixin={'title':'微信'})
+    ready={'value':False};edit=object();calls=[]
+    main=SimpleNamespace(descendants=lambda **kw:[edit] if ready['value'] else [],
+        child_window=lambda **kw:SimpleNamespace(exists=lambda **opts:'title_re' not in kw or '搜索' in kw['title_re'],is_visible=lambda:True))
+    obj._click=lambda *a:None
+    def expand(window):
+        calls.append(window);ready['value']=True;return True
+    obj._expand_search_column=expand
+    assert obj._search_edit(main) is edit
+    assert calls==[main]
+
+
+def test_search_column_drag_uses_supported_mouse_api_and_releases(monkeypatch):
+    from pywinauto import mouse
+    obj=WeixinBridge.__new__(WeixinBridge)
+    obj.Main=SimpleNamespace(SessionList={})
+    bounds=SimpleNamespace(left=0,right=1000,width=lambda:1000)
+    rect=SimpleNamespace(left=60,right=200,mid_point=lambda:SimpleNamespace(y=300))
+    listing=SimpleNamespace(exists=lambda **kw:True,is_visible=lambda:True,rectangle=lambda:rect)
+    main=SimpleNamespace(handle=10,rectangle=lambda:bounds,child_window=lambda **kw:listing)
+    obj._focus=lambda *a:None;obj._record=lambda *a,**k:None
+    monkeypatch.setattr(win32gui,'GetWindowRect',lambda h:(0,0,1000,700))
+    monkeypatch.setattr(win32gui,'WindowFromPoint',lambda p:10)
+    monkeypatch.setattr(win32gui,'GetAncestor',lambda h,k:10)
+    actions=[]
+    monkeypatch.setattr(mouse,'press',lambda coords:actions.append('press'))
+    monkeypatch.setattr(mouse,'move',lambda coords:None)
+    monkeypatch.setattr(mouse,'release',lambda coords:actions.append('release'))
+    assert obj._expand_search_column(main)
+    assert actions==['press','release']
+
+
 @pytest.mark.parametrize('iconic', [False, True])
 def test_hidden_main_uses_real_tray_activation_before_focus(monkeypatch, iconic):
     obj = WeixinBridge.__new__(WeixinBridge)

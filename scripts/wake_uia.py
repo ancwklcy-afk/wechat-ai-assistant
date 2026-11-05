@@ -419,6 +419,9 @@ def main() -> int:
     log("当前状态：根节点=%s mmui物化=%s" % (cn, ready))
     if args.status:
         return 0 if ready else 1
+    if ready and not args.off:
+        log('控件树已经可用，无需扫描或修改运行标志')
+        return 0
 
     rvas = [args.rva] if args.rva else candidates_for(dll, args.cache)
     if not rvas:

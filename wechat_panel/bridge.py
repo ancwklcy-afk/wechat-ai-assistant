@@ -665,6 +665,34 @@ class WeixinBridge:
         title = window.child_window(**criteria)
         return title.window_text() if title.exists(timeout=0.2) else ''
 
+    def _expand_search_column(self, main):
+        """Expand only the verified main window's collapsed session splitter."""
+        import win32gui
+        from pywinauto import mouse
+        listing = main.child_window(**self.Main.SessionList)
+        if not listing.exists(timeout=.2) or not listing.is_visible():return False
+        bounds = main.rectangle()
+        if bounds.width() < 900:
+            main.maximize()
+            time.sleep(.2)
+        self._focus(main, None)
+        bounds, rect = main.rectangle(), listing.rectangle()
+        scale = (win32gui.GetWindowRect(main.handle)[2]-win32gui.GetWindowRect(main.handle)[0]) / max(1,bounds.width())
+        start = (rect.right+1, rect.mid_point().y)
+        end = (min(bounds.right-300, rect.left+round(360*scale)), start[1])
+        if end[0] <= start[0]+20:return False
+        if any(win32gui.GetAncestor(win32gui.WindowFromPoint(p),2)!=main.handle for p in (start,end)):
+            raise DesktopBusy('微信会话栏被其他窗口遮挡，请稍后重试')
+        self._record('ui.sessions.expand_search')
+        mouse.press(coords=start)
+        try:
+            # pywinauto.mouse.move has no duration argument (unlike PyAutoGUI).
+            for step in range(1,11):
+                mouse.move(coords=(round(start[0]+(end[0]-start[0])*step/10),end[1]))
+                time.sleep(.02)
+        finally:mouse.release(coords=end)
+        return True
+
     def _search_edit(self, main):
         searches = main.descendants(**self.Main.Search)
 
@@ -694,8 +722,10 @@ class WeixinBridge:
             # Report the actionable cause instead of endlessly reconnecting.
             collapsed = main.child_window(title_re='^(搜索|Search|搜尋)$', control_type='Button')
             if collapsed.exists(timeout=.1) and collapsed.is_visible():
-                raise BridgeError('微信左侧会话栏过窄，搜索框已折叠。请将会话栏右边界向右拖宽，显示完整搜索输入框后重新连接')
-            raise ConnectionLost('微信会话列表尚未就绪，正在自动重试')
+                if self._expand_search_column(main):searches = wait_for_search(2)
+                if not searches:
+                    raise BridgeError('微信左侧会话栏过窄，搜索框已折叠。请将会话栏右边界向右拖宽，显示完整搜索输入框后重新连接')
+            if not searches:raise ConnectionLost('微信会话列表尚未就绪，正在自动重试')
         if len(searches) not in (1, 2):
             raise BridgeError('无法唯一识别微信搜索框')
         return searches[-1]
