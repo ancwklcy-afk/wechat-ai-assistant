@@ -36,6 +36,8 @@ def request_json(url, body=None, *, method='POST', headers=None, timeout=45, max
                     content.extend(chunk)
                     if len(content)>max_bytes:raise RuntimeError('接口响应超过大小限制')
                 return json.loads(content) if content else {}
+    except httpx.TimeoutException:
+        raise RuntimeError(f'模型或工具接口请求超时（{timeout} 秒），尚未取得完整结果') from None
     except (httpx.HTTPError,UnicodeError,json.JSONDecodeError):
         raise RuntimeError('接口请求失败或响应不是有效 JSON，请检查网络与接口配置') from None
 
@@ -78,10 +80,15 @@ def ollama_complete(provider,messages,tools):
     endpoint=urlsplit(provider['base_url'])
     body={'model':provider['model'],'messages':[], 'stream':False,'keep_alive':-1,
           'options':{'num_predict':provider['max_tokens']}}
-    # Reserve sufficient space for ordinary short customer-service turns;
-    # leave long knowledge/tool requests at the model's configured context.
-    if len(json.dumps(messages,ensure_ascii=False))*2+provider['max_tokens']<=4096:
-        body['options']['num_ctx']=4096
+    # Always specify a bounded context. Omitting it for a slightly longer
+    # system prompt can inherit a 262k server default and force CPU offload.
+    # Include tool schemas and reserve output space; never trim the messages.
+    estimated=(len(json.dumps(messages,ensure_ascii=False))+
+               len(json.dumps(tools,ensure_ascii=False)))*2+provider['max_tokens']+512
+    body['options']['num_ctx']=next((size for size in
+        (4096,8192,16384,32768,65536,131072,262144) if size>=estimated),None)
+    if body['options']['num_ctx'] is None:
+        raise RuntimeError('本轮上下文超过本地模型处理预算，请缩短资料或拆分任务')
     mode='disabled' if provider.get('_structured') else provider.get('thinking','disabled')
     if mode!='default':body['think']=mode=='enabled'
     if provider.get('temperature') is not None:body['options']['temperature']=provider['temperature']
