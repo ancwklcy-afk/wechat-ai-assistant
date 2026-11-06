@@ -396,6 +396,14 @@ class WeixinBridge:
         self._ensure_account()
         return self.health()
 
+    def recover_accessibility(self):
+        from .connection_recovery import AccessibilityRecovery
+        if not hasattr(self,'_accessibility_recovery'):
+            self._accessibility_recovery=AccessibilityRecovery(self.trace_path.with_name('uia-gate.json'))
+        result=self._accessibility_recovery.attempt()
+        if result is not None:self._record('connection.accessibility_recovery',result=result)
+        return result
+
     def _main_window(self):
         from .wechat_windows import discover_weixin_windows
         windows=discover_weixin_windows()

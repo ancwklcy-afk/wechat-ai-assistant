@@ -394,7 +394,7 @@ def tree_state(hwnd, timeout=3.0):
         time.sleep(0.2)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="热激活微信的 Qt 无障碍 gate（不依赖 wechatauto）")
     ap.add_argument("--status", action="store_true", help="只报告，不写字节")
     ap.add_argument("--off", action="store_true", help="把字节写回 0（收起控件树）")
@@ -402,7 +402,7 @@ def main() -> int:
                     help="跳过扫描，直接用这个 RVA（十六进制或十进制）")
     ap.add_argument("--cache", default=GATE_CACHE_FILE, help="RVA 缓存文件路径")
     ap.add_argument("--timeout", type=float, default=3.0, help="校验控件树的等待上限（秒）")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if args.rva is not None and not 0 < args.rva <= 0xFFFFFFFF:
         ap.error("--rva 超出模块范围")
 

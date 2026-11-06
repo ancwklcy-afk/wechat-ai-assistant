@@ -60,6 +60,13 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                     bridge = WeixinBridge()
                 instances.append(bridge)
             health = bridge.health()
+            if (health['state']=='unavailable' and not demo
+                    and hasattr(bridge,'recover_accessibility')
+                    and any(reason in health.get('detail','') for reason in
+                            ('暂未发现微信主窗口','微信界面控件不可访问'))):
+                emit('health',state='starting',detail='正在自动恢复微信聊天控件，首次适配可能稍久',account_id=None)
+                if bridge.recover_accessibility()==0:
+                    health=bridge.health()
             if reveal and health['state'] == 'hidden':
                 emit('health', state='starting', detail='正在恢复微信主窗口并连接联系人',
                      account_id=health.get('account_id'))

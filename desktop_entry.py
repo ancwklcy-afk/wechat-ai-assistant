@@ -7,7 +7,7 @@ import sys
 
 def run():
     repair_and_start = '--repair-and-start' in sys.argv
-    if '--repair-wechat' in sys.argv or repair_and_start:
+    if '--repair-wechat' in sys.argv:
         original_args = sys.argv[:]
         data = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Relay' / 'wechat'
         data.mkdir(parents=True, exist_ok=True)
@@ -19,8 +19,8 @@ def run():
                 raise
         finally:
             sys.argv = original_args
-        if not repair_and_start:
-            return
+        return
+    if repair_and_start:
         sys.argv.remove('--repair-and-start')
     from wechat_panel.__main__ import main
     main()
