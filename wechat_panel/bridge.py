@@ -965,6 +965,8 @@ class WeixinBridge:
         raise ConnectionLost('微信尚未打开目标聊天窗口，稍后自动重新连接')
 
     def attach(self, contact, for_send=False):
+        import win32gui
+        previous_foreground = win32gui.GetForegroundWindow()
         existing = self.windows.get(contact['id'])
         if self._window_alive(existing):
             self._check_account(contact)
@@ -973,6 +975,8 @@ class WeixinBridge:
             self._check_chat_type(existing,contact)
             if for_send:
                 self._focus(existing, contact)
+            else:
+                self.park_listener(contact, previous_foreground)
             return self.snapshot(contact)
         # Contacts reaching this method came from the panel's verified store.
         # Reconnection checks the saved binding and account without reopening
@@ -1001,7 +1005,31 @@ class WeixinBridge:
             self._focus(window, contact)
         self.windows[contact['id']] = window
         self._record('listener.bound', contact, handle=window.handle)
+        if not for_send:
+            self.park_listener(contact, previous_foreground)
         return self.snapshot(contact)
+
+    def park_listener(self, contact, previous_foreground=None):
+        import win32gui
+        window = self.windows.get(contact['id'])
+        if not self._window_alive(window):
+            return
+        self._check_account(contact)
+        if window.class_name() != 'mmui::ChatSingleWindow' or self._title(window) != contact['lookup']:
+            raise BridgeError('后台托管前的窗口身份核验失败')
+        self._check_chat_type(window, contact)
+        if self.window_host.ensure(window.handle, contact, force=True):
+            self._record('ui.background', contact, handle=window.handle)
+            if self.window_host.native.foreground() == window.handle:
+                try:
+                    target = previous_foreground
+                    if not target or target == window.handle or not self.window_host.native.on_screen(target):
+                        target = self._main_window().handle
+                    if win32gui.IsWindowVisible(target) and not win32gui.IsIconic(target):
+                        win32gui.SetForegroundWindow(target)
+                except Exception:
+                    pass  # Windows can refuse focus changes between processes.
+            time.sleep(.15)
 
     def detach(self, contact_id):
         # Retain the user's window; only release our reference.

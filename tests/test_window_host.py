@@ -107,6 +107,22 @@ def test_failed_move_restores_original_position(tmp_path):
     assert native.actions == ['minimize-original'] and not host.managed(1)
 
 
+def test_visible_listener_can_park_and_return_after_a_reply(tmp_path):
+    native = Windows()
+    native.iconic, native.visible = False, True
+    native.front = 1
+    host = WindowHost(tmp_path/'windows.json', lambda *args:True, native)
+    assert host.ensure(1, CONTACT, force=True)
+    assert not host.ensure(1, CONTACT, force=True)
+    assert not host.ensure(1, CONTACT)
+    assert host.managed(1) and not native.visible
+    host.reveal(1)
+    assert native.visible
+    assert host.ensure(1, CONTACT, force=True)
+    assert native.actions == ['park', 'reveal-original', 'park']
+    assert not native.visible
+
+
 def test_failed_cleanup_retains_journal_for_later_recovery(tmp_path):
     native = Windows()
     host = WindowHost(tmp_path/'windows.json', lambda *args:True, native)
@@ -126,7 +142,8 @@ def test_native_park_and_restore_use_no_activation_flags(monkeypatch):
     monkeypatch.setattr(win32gui, 'SetWindowPos', lambda *args:calls.append(('move', args)))
     monkeypatch.setattr(win32gui, 'SetWindowPlacement', lambda *args:calls.append(('restore', args)))
     native = NativeWindows()
-    native.minimized = native.on_screen = lambda handle:False
+    native.minimized = lambda handle:not calls
+    native.on_screen = lambda handle:False
     native.park(1)
     native.restore(1, PLACEMENT, True)
     native.restore(1, PLACEMENT, False)

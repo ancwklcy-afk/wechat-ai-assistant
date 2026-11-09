@@ -211,8 +211,7 @@ def hydrate(bridge, window, contact, rows, allowed=(), gate=None):
         elif menu is not None and menu.exists(timeout=.1) and menu.is_visible():
             window.type_keys('{ESC}')
         if hosted:
-            window.minimize()
-            bridge.window_host.ensure(window.handle, contact)
+            bridge.window_host.ensure(window.handle, contact, force=True)
         if (foreground and win32gui.IsWindow(foreground) and foreground != window.handle
                 and win32gui.GetAncestor(win32gui.GetForegroundWindow(), 2) == window.handle):
             try:win32gui.SetForegroundWindow(foreground)

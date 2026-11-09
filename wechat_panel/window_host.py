@@ -38,7 +38,8 @@ class NativeWindows:
         import win32gui
         # SetWindowPlacement clamps offscreen positions back onto a monitor.
         # Restore without activation, then move using SetWindowPos instead.
-        win32gui.ShowWindow(handle, win32con.SW_SHOWNOACTIVATE)
+        if self.minimized(handle):
+            win32gui.ShowWindow(handle, win32con.SW_SHOWNOACTIVATE)
         x = win32api.GetSystemMetrics(76)+win32api.GetSystemMetrics(78)+200
         win32gui.SetWindowPos(handle, 0, x, win32api.GetSystemMetrics(77), 0, 0,
                              win32con.SWP_NOACTIVATE | win32con.SWP_NOSIZE |
@@ -59,6 +60,7 @@ class WindowHost:
     def __init__(self, path, matches, native=None):
         self.path, self.matches = Path(path), matches
         self.native = native or NativeWindows()
+        self.parked_foreground = set()
         try:
             records = json.loads(self.path.read_text(encoding='utf-8'))
             self.records = records if isinstance(records, dict) else {}
@@ -83,7 +85,7 @@ class WindowHost:
     def managed(self, handle):
         return str(handle) in self.records
 
-    def ensure(self, handle, contact):
+    def ensure(self, handle, contact, *, force=False):
         """Called only after the bridge verifies the account and chat title."""
         key = str(handle)
         record = self.records.get(key)
@@ -92,12 +94,17 @@ class WindowHost:
             self._save()
             raise RuntimeError('后台窗口身份发生变化，请重新连接联系人')
         minimized = self.native.minimized(handle)
-        if record and not minimized:
-            if self.native.foreground() == handle or self.native.on_screen(handle):
+        foreground = self.native.foreground() == handle
+        if not foreground:
+            self.parked_foreground.discard(handle)
+        if record and not minimized and not force:
+            if self.native.on_screen(handle) or (foreground and handle not in self.parked_foreground):
                 # Taskbar activation or a manual move returns the user's window.
                 self.reveal(handle)
             return False
-        if not minimized:
+        if not minimized and not force:
+            return False
+        if record and not minimized and not self.native.on_screen(handle):
             return False
         if record is None:
             record = dict(identity=self.native.identity(handle), placement=self.native.placement(handle),
@@ -106,6 +113,8 @@ class WindowHost:
             self._save()  # Persist BEFORE moving, including forced worker termination.
         try:
             self.native.park(handle)
+            if self.native.foreground() == handle:
+                self.parked_foreground.add(handle)
         except Exception:
             self.release(handle)
             raise
@@ -115,6 +124,7 @@ class WindowHost:
         self.release(handle, minimized=False)
 
     def release(self, handle, minimized=True):
+        self.parked_foreground.discard(handle)
         key = str(handle)
         record = self.records.get(key)
         if record is None:

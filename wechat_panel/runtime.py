@@ -170,6 +170,7 @@ def _worker_main(commands, output, demo, instances, state_path=None):
             command = None
         if command:
             op = command['op']
+            send_contact = None
             if op == 'stop':
                 return
             if op == 'configure':
@@ -255,6 +256,7 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                         if not ai_current(command):continue
                         if contact['mode'] not in ('manual','ai_assist','ai_auto'):
                             raise RuntimeError('该会话为仅监听模式，发送已停止')
+                        send_contact = contact
                         if contact['id'] not in attached:
                             for attempt in range(2):
                                 try:
@@ -317,6 +319,14 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                      deferred=isinstance(exc,DesktopBusy),
                      cancelled=isinstance(exc,ReplySuperseded),
                      uncertain=isinstance(exc, SendUncertain), message_id=command.get('message_id'))
+            finally:
+                if send_contact and send_contact['listening'] and hasattr(bridge, 'park_listener'):
+                    try:
+                        bridge.park_listener(send_contact)
+                        listening(send_contact)
+                    except Exception as exc:
+                        # A failed cleanup must not turn an already sent reply into a retry.
+                        bridge._record('ui.background.failed', send_contact, error=str(exc))
         stamp = time.monotonic()
         active = not paused and any(c['listening'] and cid not in blocked for cid,c in contacts.items())
         if stamp-last_health > (10 if health['state'] == 'ready' else 2):

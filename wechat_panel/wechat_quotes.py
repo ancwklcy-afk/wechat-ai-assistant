@@ -117,7 +117,7 @@ def copy_image(bridge, window, contact, runtime_id, raw):
                 if viewer.exists(timeout=.1) and viewer.class_name()=='mmui::PreviewWindow' and viewer.process_id()==window.process_id():viewer.close()
             except Exception:pass
         if hosted:
-            window.minimize();bridge.window_host.ensure(window.handle,contact)
+            bridge.window_host.ensure(window.handle, contact, force=True)
         if foreground and win32gui.IsWindow(foreground) and win32gui.GetForegroundWindow()==window.handle:
             try:win32gui.SetForegroundWindow(foreground)
             except Exception:pass

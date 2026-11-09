@@ -235,7 +235,7 @@ def copy_bubble(bridge,window,contact,runtime_id):
             # Only close a menu still owned by this verified chat window.
             if menu is not None and menu.exists(timeout=.1):window.type_keys('{ESC}')
             if hosted:
-                window.minimize();bridge.window_host.ensure(window.handle,contact)
+                bridge.window_host.ensure(window.handle, contact, force=True)
             if foreground and win32gui.IsWindow(foreground) and win32gui.GetForegroundWindow()==window.handle:
                 try:win32gui.SetForegroundWindow(foreground)
                 except Exception:pass
