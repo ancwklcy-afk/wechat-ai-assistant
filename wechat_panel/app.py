@@ -104,6 +104,7 @@ def create_app(data_dir: Path | None = None, demo=False, runtime_factory=Runtime
         app.state.runtime.start()
         app.state.ai.start()
         app.state.restart_lock = asyncio.Lock()
+        app.state.directory_lock = asyncio.Lock()
         try:
             yield
         finally:
@@ -188,6 +189,57 @@ def create_app(data_dir: Path | None = None, demo=False, runtime_factory=Runtime
         if app.state.store.paused():
             raise HTTPException(409, '请先恢复运行再同步头像')
         return await asyncio.to_thread(app.state.runtime.request, 'sync_avatars')
+
+    @app.get('/api/directory')
+    def contact_directory():
+        from .directory import read
+        return read(app.state.store, app.state.store.active_account())
+
+    @app.post('/api/directory/scan')
+    async def scan_directory():
+        from .directory import save
+        async with app.state.directory_lock:
+            runtime = app.state.runtime
+            account = app.state.store.active_account()
+            if not account or app.state.store.paused():
+                raise HTTPException(409, '请先登录微信并恢复工作台运行')
+            result = await asyncio.to_thread(runtime.request, 'discover_directory', timeout=125)
+            if result['account_id'] != account or runtime is not app.state.runtime:
+                raise HTTPException(409, '微信连接已变化，请重新同步')
+            save(app.state.store, account, result)
+            return result
+
+    @app.post('/api/directory/open')
+    async def open_directory_contact(body: dict):
+        from .directory import read
+        store = app.state.store
+        account = store.active_account()
+        lookup, kind = body.get('lookup'), body.get('chat_type')
+        if not account or body.get('account_id') != account or store.paused():
+            raise HTTPException(409, '微信账号已变化或工作台已暂停，请刷新通讯录')
+        saved = read(store, account)
+        if not saved or {'lookup': lookup, 'chat_type': kind} not in saved['entries']:
+            raise HTTPException(404, '未找到这条通讯录记录，请重新同步')
+        runtime = app.state.runtime
+        op = 'inspect_group' if kind == 'group' else 'inspect_discovered'
+        profile = await asyncio.to_thread(runtime.request, op, lookup=lookup, account_id=account)
+        if runtime is not app.state.runtime or store.active_account() != account or profile['account_id'] != account:
+            raise HTTPException(409, '核验期间微信账号已变化，请重试')
+        try:
+            contact = store.add_contact(profile)
+        except sqlite3.IntegrityError:
+            contact = next((c for c in store.contacts() if c['wechat_id'] == profile['wechat_id']), None)
+            if contact is None:
+                raise HTTPException(409, '联系人绑定已变化，请刷新后重试') from None
+        runtime.configure()
+        return contact_voice(contact)
+
+    @app.post('/api/workspace/{channel}')
+    async def switch_workspace(channel: str):
+        launcher = getattr(app.state, 'workspace_launcher', None)
+        if channel not in ('wechat', 'wecom') or launcher is None:
+            raise HTTPException(409, '请通过桌面启动器打开对应工作台')
+        return {'url': await asyncio.to_thread(launcher, channel)}
 
     @app.post('/api/contacts', status_code=201)
     async def add_contact(body: ContactCreate):

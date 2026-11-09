@@ -1,5 +1,6 @@
 import {initAI, refreshAI, scheduleAIRefresh, renderContactAI,activateAIView} from './ai.js?v=service-feedback-3';
 import {initEmoji} from './emoji-picker.js?v=1';
+import {initDirectory} from './contact-directory.js?v=2';
 import {initVoice,renderVoice} from './voice.js?v=voice-settings-3';
 import {initGroups,isGroup,groupSummary,contactKindChanged,newContactBody,renderGroupDetails,groupMessageSender,demoIncomingBody} from './groups.js?v=2';
 
@@ -81,6 +82,13 @@ function renderHeader() {
   $('demo-label').hidden=!s.demo;
   $('current-account').hidden=!s.account_id;
   if(s.channel==='wecom')document.title='企业微信工作台 · Relay';
+  $('workspace-channel').textContent=s.channel==='wecom'?'RELAY / 企业微信工作空间':'RELAY / 微信工作空间';
+  $('add-contact').lastElementChild.textContent=s.channel==='wecom'?'添加联系人':'通讯录';
+  const switcher=$('workspace-switch');
+  if(!switcher.dataset.switching){
+    switcher.disabled=!s.channel;
+    switcher.textContent=s.channel==='wecom'?'切换微信':'切换企业微信';
+  }
   $('current-account').textContent=s.account_name||s.account_id||'';
   $('current-account').title=s.account_id?`当前微信账号：${s.account_id} · 会话按账号保存`:'';
   $('connection-button').classList.toggle('ready',ready&&complete);
@@ -233,7 +241,7 @@ $('pause-button').onclick=async()=>{try{state.status=await api('/api/runtime/pau
 $('reconnect').onclick=async()=>{const b=$('reconnect');b.disabled=true;try{state.status=await api('/api/runtime/reconnect',{method:'POST'});render();toast('连接正在重新建立');}catch(error){toast(error.message,true);}finally{b.disabled=false;}};
 
 function openAdd() {$('contact-error').hidden=true;contactKindChanged();$('contact-dialog').showModal();$('contact-lookup').focus();}
-$('add-contact').onclick=$('empty-add').onclick=openAdd;
+initDirectory({api,toast,openAdd,sync,selectContact,status:()=>state.status});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('contact-form').onsubmit=async e=>{
   e.preventDefault();const submit=$('contact-submit');if(submit.disabled)return;

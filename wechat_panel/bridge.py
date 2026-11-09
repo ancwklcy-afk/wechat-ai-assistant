@@ -155,6 +155,15 @@ def clipped_text_direction(image, bounds, scale=1, visible_bounds=None):
 
 
 class DemoBridge:
+    def discover_directory(self):
+        return {'account_id': 'demo-account', 'entries': [
+            {'lookup': '演示好友', 'chat_type': 'direct'},
+            {'lookup': '演示群聊', 'chat_type': 'group'},
+        ], 'warnings': []}
+
+    def inspect_discovered(self, lookup, account_id):
+        return self.inspect(lookup, 'demo-directory-friend', account_id)
+
     def __init__(self):
         self.history = {}
         self.counter = 0
@@ -835,16 +844,27 @@ class WeixinBridge:
                 self._click(button, None, 'ui.contact_profile.close_info')
                 time.sleep(0.2)
 
-    def inspect(self, lookup, expected_id, account_id=None):
+    def discover_directory(self):
+        from .directory import scan
+        return scan(self)
+
+    def inspect_discovered(self, lookup, account_id):
+        return self.inspect(lookup, None, account_id, discovered=True)
+
+    def inspect(self, lookup, expected_id, account_id=None, *, discovered=False):
         actual_account = self._ensure_account(account_id)
         # Establish the independent window before opening any contact controls.
         # Searching may leave a narrow main window on its sessions page.
         target = dict(lookup=lookup)
-        window = self._find_dialog(target)
+        window = None if discovered else self._find_dialog(target)
         if window is None:
             window = self._open_dialog(target)
         self._record('ui.contact_profile', lookup=lookup)
         profile = self._read_profile(window, lookup)
+        if discovered:
+            self._check_chat_type(window, target)
+            self._ensure_account(actual_account)
+            expected_id = profile.get('wechat_id')
         validate_identity(profile, lookup, expected_id, account_id)
         if not profile.get('avatar_data') and getattr(self, 'search_avatar', None) and self.search_avatar[0] == lookup:
             profile['avatar_data'] = self.search_avatar[1]

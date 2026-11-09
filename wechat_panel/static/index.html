@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/assets/ai.css?v=workspace-1">
   <link rel="stylesheet" href="/assets/api-settings.css?v=1">
   <link rel="stylesheet" href="/assets/agent-categories.css?v=skill-check-1">
-  <script src="/assets/app.js?v=emoji-stickers-1" type="module"></script>
+  <script src="/assets/app.js?v=contact-directory-2" type="module"></script>
 <link rel="stylesheet" href="/assets/companion.css">
   <link rel="stylesheet" href="/assets/agent-schedules.css?v=1">
   <link rel="stylesheet" href="/assets/groups.css?v=1">
@@ -35,13 +35,14 @@
 
     <div class="workspace">
       <header class="topbar">
-        <div class="workspace-title"><span class="eyebrow">RELAY / 微信工作空间</span><h1 id="page-title">聊天工作台</h1></div>
+        <div class="workspace-title"><span class="eyebrow" id="workspace-channel">RELAY / 微信工作空间</span><h1 id="page-title">聊天工作台</h1></div>
         <div class="top-actions">
+          <button class="button secondary" id="workspace-switch" type="button" disabled>切换企业微信</button>
           <span id="demo-label" class="pill amber" hidden>演示环境</span>
           <span id="current-account" class="pill current-account-label" hidden></span>
           <button class="connection" id="connection-button" aria-label="查看微信连接状态"><span class="status-dot"></span><span id="connection-text">正在连接</span></button>
           <button class="button secondary" id="pause-button"><span data-icon="pause"></span><span id="pause-text">全部暂停</span></button>
-          <button class="button primary" id="add-contact"><span data-icon="plus"></span><span>添加联系人</span></button>
+          <button class="button primary" id="add-contact"><span data-icon="users"></span><span>通讯录</span></button>
         </div>
       </header>
 
@@ -133,6 +134,14 @@
     </div>
   </div>
 
+  <dialog id="directory-dialog" aria-labelledby="directory-title">
+    <div class="modal-heading"><h2 id="directory-title">微信通讯录</h2><button type="button" class="icon-button" data-close="directory-dialog" aria-label="关闭通讯录">×</button></div>
+    <p class="modal-description">同步电脑微信可读取的好友和群聊。点击条目即可核验并打开会话，消息监听可按需开启。</p>
+    <input id="directory-search" type="search" aria-label="搜索微信通讯录" placeholder="搜索好友备注或群名">
+    <p id="directory-status" class="field-hint" role="status"></p>
+    <div id="directory-results" style="max-height:36vh;overflow:auto"></div>
+    <div class="modal-actions"><button class="button secondary" type="button" id="directory-manual">手动添加</button><button class="button primary" type="button" id="directory-scan">同步好友和群聊</button></div>
+  </dialog>
   <dialog id="contact-dialog"><form id="contact-form"><div class="modal-heading"><div><span class="eyebrow">NEW CONNECTION</span><h2>添加联系人</h2></div><button type="button" class="icon-button" data-close="contact-dialog" aria-label="关闭添加联系人"><span data-icon="close"></span></button></div><p class="modal-description">填写完整微信备注和微信号。工作台会读取微信中的个人资料，核验一致后添加。</p><label class="field-label" for="contact-lookup">完整微信备注</label><input id="contact-lookup" name="lookup" required maxlength="128" placeholder="例如：Quantum Rose" autocomplete="off"><label class="field-label" for="contact-wechat">联系人微信号</label><input id="contact-wechat" name="wechat_id" required maxlength="128" placeholder="填写个人资料中的微信号" autocomplete="off"><label class="checkbox-row"><input type="checkbox" id="contact-auto-listen" checked>添加后开始监听消息</label><div class="form-error" id="contact-error" role="alert" hidden></div><p id="contact-progress" class="field-hint" hidden>正在读取微信个人资料，请稍候…</p><div class="modal-actions"><button type="button" class="button secondary" data-close="contact-dialog">取消</button><button type="submit" id="contact-submit" class="button primary"><span data-icon="shield"></span>核验并添加</button></div></form></dialog>
 
   <dialog id="delete-dialog"><form id="delete-form"><div class="modal-heading"><h2>移除联系人</h2><button type="button" class="icon-button" data-close="delete-dialog" aria-label="关闭移除联系人"><span data-icon="close"></span></button></div><p class="modal-description" id="delete-description"></p><p class="field-hint">将停止监听并删除该联系人在工作台的本地聊天记录。</p><div class="modal-actions"><button type="button" class="button secondary" data-close="delete-dialog">取消</button><button type="submit" class="button danger">移除联系人</button></div></form></dialog>
@@ -188,5 +197,5 @@
   <dialog id="ai-run-dialog" class="ai-dialog"><div class="modal-heading"><div><span class="eyebrow">AGENT RUN</span><h2>运行详情</h2></div><button type="button" class="icon-button" id="ai-run-close" aria-label="关闭运行详情">×</button></div><div id="ai-run-detail"></div></dialog>
   <dialog id="ai-settings-dialog" class="ai-dialog"><form id="ai-settings-form"><div class="modal-heading"><h2>回复设置</h2><button type="button" class="icon-button" id="ai-settings-close" aria-label="关闭回复设置">×</button></div><label class="ai-field"><span>携带最近多少条消息</span><input id="ai-context" type="number" min="2" max="60" required></label><label class="ai-field"><span>连续消息合并等待（秒）</span><input id="ai-debounce" type="number" min="0.3" max="10" step="0.1" required></label><p class="field-hint">对方连续发来几条消息时，等待后合并处理。修改设置会取消尚未完成的旧回复。</p><div class="modal-actions"><button class="button primary">保存回复设置</button></div></form></dialog>
   <dialog id="ai-test-dialog" class="ai-dialog"><form id="ai-test-form"><div class="modal-heading"><div><span class="eyebrow">PLAYGROUND</span><h2>测试 Agent</h2></div><button type="button" class="icon-button" id="ai-test-close" aria-label="关闭 Agent 测试">×</button></div><p class="field-hint">在测试台检查回复和工具流程，不会发送微信消息。需要确认的工具仍会等待批准。</p><label class="field-label" for="ai-test-agent">选择 Agent</label><select id="ai-test-agent" required></select><label class="field-label" for="ai-test-text">测试消息</label><textarea id="ai-test-text" rows="4" required maxlength="5000" placeholder="例如：这款商品可以退货吗？"></textarea><div class="companion-test-options"><label class="ai-check"><input id="ai-test-adult" type="checkbox">测试用户已自我声明成年</label><label class="button secondary">上传测试图片<input type="file" id="ai-test-image" accept="image/png,image/jpeg,image/webp" hidden></label><button type="button" class="text-button" id="ai-test-clear-image">移除图片</button><button type="button" class="text-button" id="ai-test-new-session">开启新会话</button><small id="ai-test-image-hint"></small></div><div class="modal-actions"><button class="button primary" id="ai-test-submit">开始测试</button></div></form><div id="ai-test-result"></div></dialog>
-</body>
+  </body>
 </html>

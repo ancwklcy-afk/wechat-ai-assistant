@@ -851,7 +851,7 @@ class Contacts():
         return groupMembers
 
     @staticmethod
-    def get_friends_info(is_maximize:bool=None,close_weixin:bool=None)->list[str]:
+    def get_friends_info(is_maximize:bool=None,close_weixin:bool=None,*,saved_groups=False)->list[str]:
         '''
         该方法用来快速获取通讯录内好友备注名称
         Args:
@@ -874,19 +874,25 @@ class Contacts():
         #鼠标移动到右侧
         area=(contact_custom.rectangle().mid_point().x,contact_custom.rectangle().mid_point().y)
         Tools.collapse_contacts(main_window,contact_list)
-        contact_item=main_window.child_window(**ListItems.ContactsListItem)
+        section=ListItems.SavedGroupsListIte if saved_groups else ListItems.ContactsListItem
+        contact_item=main_window.child_window(**section)
         if contact_item.exists(timeout=0.1):
             contact_item.click_input()
             mouse.move(coords=area)
             contact_list.type_keys('{END}'*2)
             last_friend=contact_list.children(control_type='ListItem',class_name='mmui::ContactsCellItemView')[-1].window_text()
             contact_list.type_keys('{HOME}'*2)
-            while True:
+            deadline=time.monotonic()+30
+            while time.monotonic()<deadline:
                 names=[listitem.window_text() for listitem in contact_list.children(class_name='mmui::ContactsCellItemView')]
+                if not names:
+                    raise RuntimeError('微信通讯录分页暂不可读，请重试')
                 friends_name.extend(names)
                 if names[-1]==last_friend:
                     break
                 contact_list.type_keys('{PGDN}')
+            else:
+                raise RuntimeError('微信通讯录分页超时，请保持微信在前台后重试')
             Tools.collapse_contacts(main_window,contact_list)
         friends_name=list(dict.fromkeys(friends_name))
         if close_weixin:
@@ -1442,11 +1448,14 @@ class Contacts():
             focused_item=[listitem for listitem in 
             search_results.children(control_type='ListItem') 
             if listitem.has_keyboard_focus()]
-            while focused_item[0]!=first_group:#当前选中对象不是群聊标签下方第一个群聊时一直向下
+            for _ in range(40):
+                if focused_item and focused_item[0]==first_group:
+                    return
                 pyautogui.press('down')
                 focused_item=[listitem for listitem in 
                 search_results.children(control_type='ListItem') 
                 if listitem.has_keyboard_focus()]
+            raise RuntimeError('无法定位微信群聊搜索结果的起点')
 
         if is_maximize is None:
             is_maximize=GlobalConfig.is_maximize
@@ -1471,7 +1480,10 @@ class Contacts():
                 total=int(re.search(r'\d+',check_all_buttons[0].window_text()).group(0))
                 check_all_buttons[0].click_input()
                 switct_to_top()
-                for _ in range(total+1):
+                deadline=time.monotonic()+30
+                for _ in range(total):
+                    if time.monotonic()>=deadline:
+                        raise RuntimeError('微信群聊分页超时，请重试')
                     #获取灰色的被选中的listitem记录
                     focused_item=[listitem for listitem in search_results.children(control_type='ListItem',class_name="mmui::SearchContentCellView") if listitem.has_keyboard_focus()]
                     if focused_item:
@@ -1674,7 +1686,11 @@ class Contacts():
             contacts_manage_list.type_keys('{HOME}')
             listitems=contacts_manage_list.children(control_type='ListItem',class_name="mmui::ContactsManagerControlSessionCell")
             texts.extend([listitem.window_text() for listitem in listitems])
-            while texts[-1]!=last:
+            deadline=time.monotonic()+30
+            while texts and texts[-1]!=last:
+                if time.monotonic()>=deadline:
+                    contacts_manage.close()
+                    raise RuntimeError('最近群聊分页超时，请重试')
                 contacts_manage_list.type_keys('{PGDN}')
                 listitems=contacts_manage_list.children(control_type='ListItem',class_name="mmui::ContactsManagerControlSessionCell")
                 texts.extend([listitem.window_text() for listitem in listitems])

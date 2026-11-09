@@ -214,6 +214,12 @@ def _worker_main(commands, output, demo, instances, state_path=None):
                 if op == 'inspect':
                     result = bridge.inspect(command['lookup'], command['wechat_id'])
                     probe()
+                elif op == 'discover_directory':
+                    if not hasattr(bridge, 'discover_directory'):
+                        raise RuntimeError('此客户端暂不支持批量通讯录发现')
+                    result = bridge.discover_directory()
+                elif op == 'inspect_discovered':
+                    result = bridge.inspect_discovered(command['lookup'], command['account_id'])
                 elif op == 'inspect_group':
                     result=bridge.inspect_group(command['lookup'],command.get('group_members',[]),
                         command.get('group_self_name',''),command.get('account_id'))

@@ -2,6 +2,8 @@ import argparse
 import os
 import sys
 import json
+import subprocess
+import time
 from urllib.request import urlopen
 from pathlib import Path
 import threading
@@ -43,6 +45,48 @@ def main():
     if not args.no_browser:
         threading.Timer(1.5, lambda:webbrowser.open(f'http://127.0.0.1:{args.port}')).start()
     app = create_app(args.data_dir, demo=args.demo)
+    workspace_lock = threading.Lock()
+
+    def launch_workspace(channel):
+        port = args.port if channel == args.channel else (8767 if channel == 'wecom' else 8765)
+        url = f'http://127.0.0.1:{port}'
+
+        def running():
+            try:
+                with urlopen(url + '/api/status', timeout=1) as response:
+                    status = json.load(response)
+            except (OSError, ValueError):
+                return False
+            if (status.get('app') != 'wechat-panel' or status.get('channel') != channel
+                    or bool(status.get('demo')) != args.demo):
+                raise RuntimeError('目标工作台端口已被其他服务占用')
+            return True
+
+        with workspace_lock:
+            if running():
+                return url
+            command = [sys.executable]
+            if not getattr(sys, 'frozen', False):
+                command += ['-m', 'wechat_panel']
+            command += ['--channel', channel, '--port', str(port), '--no-browser']
+            if args.demo:
+                command.append('--demo')
+            environment = os.environ.copy()
+            environment.pop('WECHAT_PANEL_DATA_DIR', None)
+            environment['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, env=environment,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                if running():
+                    return url
+                if process.poll() is not None:
+                    break
+                time.sleep(.25)
+            raise RuntimeError('目标工作台未能启动，请检查桌面客户端和端口')
+
+    app.state.workspace_launcher = launch_workspace
     server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=args.port,
                                           log_level='info', timeout_graceful_shutdown=5))
     app.state.shutdown_callback = lambda: setattr(server, 'should_exit', True)
