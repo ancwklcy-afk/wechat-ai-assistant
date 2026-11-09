@@ -71,6 +71,13 @@ def main():
             command += ['--channel', channel, '--port', str(port), '--no-browser']
             if args.demo:
                 command.append('--demo')
+            project_dirs = {
+                'wechat': '.panel-demo-data' if args.demo else '.panel-data',
+                'wecom': '.panel-wecom-demo-data' if args.demo else '.panel-wecom-data',
+            }
+            if args.data_dir and args.data_dir.name == project_dirs[args.channel]:
+                peer_data = args.data_dir.resolve().with_name(project_dirs[channel])
+                command += ['--data-dir', str(peer_data)]
             environment = os.environ.copy()
             environment.pop('WECHAT_PANEL_DATA_DIR', None)
             environment['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
